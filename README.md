@@ -25,7 +25,7 @@ the iOS app is still a placeholder.
 - The model only extracts data and writes prose. All arithmetic stays in plain Kotlin
   (`SplitCalculator`, `SpendCalculator`), with money held as `Long` in minor units.
 - AI providers are OpenAI-compatible chat completions with strict JSON schemas, tried in order:
-  Gemini 3.6 Flash, then Gemini 3.5 Flash Lite, then Mistral, then Groq, then NVIDIA NIM. Only
+  Gemini 3.5 Flash Lite, then Gemini 3.6 Flash, then Mistral, then Groq, then NVIDIA NIM. Only
   provider-side failures (network, rate limit, 5xx) fall through to the next one.
 
 ## Setup

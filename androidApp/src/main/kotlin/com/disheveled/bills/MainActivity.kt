@@ -26,9 +26,11 @@ class MainActivity : ComponentActivity() {
                 // BuildConfig is generated in this module, so :sharedLogic can never read it —
                 // the keys are handed inward instead. Order is fallback order.
                 aiProviders = listOf(
-                    AiProvider.gemini(BuildConfig.GEMINI_API_KEY),
-                    // Same key: Gemini's free quota is per model, so this is extra, not shared.
+                    // Lite first: 3.6 Flash's free tier queues for tens of seconds, and a slow
+                    // answer is still an answer, so nothing behind it would ever get the call.
                     AiProvider.geminiLite(BuildConfig.GEMINI_API_KEY),
+                    // Same key: Gemini's free quota is per model, so this is extra, not shared.
+                    AiProvider.gemini(BuildConfig.GEMINI_API_KEY),
                     AiProvider.mistral(BuildConfig.MISTRAL_API_KEY),
                     AiProvider.groq(BuildConfig.GROQ_API_KEY),
                     AiProvider.nvidia(BuildConfig.NVIDIA_API_KEY),
