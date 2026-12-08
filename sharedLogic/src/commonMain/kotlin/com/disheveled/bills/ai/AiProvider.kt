@@ -24,11 +24,16 @@ class AiProvider internal constructor(
 ) {
     companion object {
         /**
-         * First choice, on the free tier. A test receipt came back exactly right on 4 of 4
-         * runs in 2.9–23.7s (the spread is the free tier queueing, not the model), and on
-         * real receipts it dropped the non-item noise by itself. Recaps: 3 of 3 grounded,
-         * 1.7–2.5s. The free tier allows only 5 requests a minute and 20 a day (AI Studio,
-         * 2026-11-02), and a split spends two of them; [geminiLite] is behind it for that.
+         * Second, on the free tier, behind [geminiLite]. A test receipt came back exactly right
+         * on 4 of 4 runs in 2.9–23.7s, and on real receipts it dropped the non-item noise by
+         * itself. Recaps: 3 of 3 grounded, 1.7–2.5s.
+         *
+         * It is second because of the wait, not the reading. On 2026-12-08 the free tier held
+         * 4 of 4 calls for 19–47s; streamed, 26.5s of a 27.2s scan passed before the first
+         * byte and no thinking tokens were billed, so it is queueing, not the model. A slow
+         * 200 never hands over to the next provider, so in front it made every scan and
+         * every note wait. The free tier also allows only 5 requests a minute and 20 a day
+         * (AI Studio, 2026-11-02), and a split spends two of them.
          *
          * Free-tier prompts may be used by Google to improve its products.
          */
@@ -49,11 +54,15 @@ class AiProvider internal constructor(
         )
 
         /**
-         * Gemini 3.5 Flash Lite on the same key: the free tier counts each model separately and
-         * gives this one 15 requests a minute and 500 a day, against [gemini]'s 5 and 20. On
-         * the 22-item test receipt it was exact as one photo (4.9s) and in three overlapping
-         * photos on 2 of 2 runs (4.3–4.7s); notes 6 of 6 grounded in 1.1–1.9s. Behind [gemini]
-         * rather than first only because it hasn't been tried on real, crumpled receipts yet.
+         * First choice. Gemini 3.5 Flash Lite on the same key as [gemini]: the free tier counts
+         * each model separately and gives this one 15 requests a minute and 500 a day, against
+         * 5 and 20. On the 22-item test receipt it was exact as one photo (4.9s) and in three
+         * overlapping photos on 2 of 2 runs (4.3–4.7s); notes 6 of 6 grounded in 1.1–1.9s.
+         *
+         * First since 2026-12-08, when it answered 4 of 4 calls in 2.1–8.1s while [gemini]
+         * queued for 19–47s. On real receipts it has one try behind it, read right that day,
+         * against the several [gemini] has: misreading those is the reason to put [gemini] back
+         * in front, slow or not.
          *
          * Free-tier prompts may be used by Google to improve its products.
          */

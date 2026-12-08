@@ -98,8 +98,9 @@ plus `Failed` from any scan; Pengeluaran adds `ExpenseEditor` and `Recap`. All n
   `splitFacts`, the monthly note (`monthNote`) from `MonthFacts`. `noteIsGrounded` drops a note
   that quotes any number not in its facts — a missing note is fine, a wrong figure isn't. Change
   a note's facts and its prompt together; `ai/NoteGroundingTest.kt` keeps a real bad recap as a case.
-- Providers are OpenAI-compatible chat completions, tried in order: Gemini 3.6 Flash, then
-  Gemini 3.5 Flash Lite on the same key (free-tier quota is per model, 20 vs 500 a day), then
+- Providers are OpenAI-compatible chat completions, tried in order: Gemini 3.5 Flash Lite, then
+  Gemini 3.6 Flash on the same key (free-tier quota is per model, 500 vs 20 a day; 3.6 Flash is
+  second because its free tier queues for tens of seconds and a slow answer never falls through), then
   Mistral (free Experiment plan, Ministral 14B), then Groq, then NVIDIA NIM. Each `AiProvider` carries its own model, sampling and thinking control
   (`reasoning_budget` vs `reasoning_effort`); add one there, never by special-casing in
   `ReceiptScanner`. The parts of a long receipt go to the model in ONE request
