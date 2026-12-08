@@ -21,11 +21,13 @@ import com.disheveled.bills.split.SplitCalculator
 import com.disheveled.bills.split.SplitResult
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -160,7 +162,8 @@ internal class BillsViewModel(
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) },
 ) : ViewModel() {
 
-    private val scanner by lazy { ReceiptScanner(aiProviders) }
+    private val scannerHolder = lazy { ReceiptScanner(aiProviders) }
+    private val scanner by scannerHolder
 
     /** The extraction in flight, so abandoning a photo can call it off. */
     private var scanJob: Job? = null
@@ -171,19 +174,21 @@ internal class BillsViewModel(
     private var nextItemId = 0
     private var lastCapture: List<CapturedReceipt> = emptyList()
 
-    /** Most photos one scan takes; 1 when no provider with a key reads a receipt's parts together. */
-    val maxPhotos: Int get() = scanner.maxPhotos
+    /**
+     * Most photos one scan takes; 1 when no provider with a key reads a receipt's parts together.
+     * Not read off [scanner]: the first frame asks, and that would build the HTTP client there.
+     */
+    val maxPhotos: Int = ReceiptScanner.maxPhotosFor(aiProviders)
 
     init {
-        combine(store.splits(), store.splitShares()) { splits, shares -> splits to shares }
-            .onEach { (splits, shares) ->
-                _state.update {
-                    it.copy(
-                        savedSplits = splits,
-                        shares = shares,
-                        history = splits.map { split -> historyEntry(split, shares[split.id]) },
-                    )
-                }
+        combine(store.splits(), store.splitShares()) { splits, shares ->
+            Triple(splits, shares, splits.map { split -> historyEntry(split, shares[split.id]) })
+        }
+            // An entry's total is a whole split calculation, redone for every saved split on
+            // any write to either table. Off the main thread, since the history only grows.
+            .flowOn(Dispatchers.Default)
+            .onEach { (splits, shares, history) ->
+                _state.update { it.copy(savedSplits = splits, shares = shares, history = history) }
             }
             .launchIn(viewModelScope)
         store.selfName()
@@ -546,7 +551,7 @@ internal class BillsViewModel(
     }
 
     override fun onCleared() {
-        scanner.close()
+        if (scannerHolder.isInitialized()) scanner.close()
     }
 }
 
