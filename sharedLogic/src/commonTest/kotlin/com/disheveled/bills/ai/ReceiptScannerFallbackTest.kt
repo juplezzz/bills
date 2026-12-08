@@ -159,10 +159,18 @@ class ReceiptScannerFallbackTest {
 
     @Test
     fun oneScanTakesAsManyPhotosAsTheBestProviderWithAKeyReads() {
+        val providers = { withoutKey: Set<String> ->
+            fakeProviders(listOf("a", "b"), withoutKey, mapOf("a" to 3, "b" to 1))
+        }
         val scanner = { withoutKey: Set<String> ->
-            ReceiptScanner(fakeProviders(listOf("a", "b"), withoutKey, mapOf("a" to 3, "b" to 1)), HttpClient(MockEngine { error("no calls") }))
+            ReceiptScanner(providers(withoutKey), HttpClient(MockEngine { error("no calls") }))
         }
         assertEquals(3, scanner(emptySet()).maxPhotos)
         assertEquals(1, scanner(setOf("a")).maxPhotos)
+
+        // The same answer without a scanner, which is how the UI asks on its first frame.
+        assertEquals(3, ReceiptScanner.maxPhotosFor(providers(emptySet())))
+        assertEquals(1, ReceiptScanner.maxPhotosFor(providers(setOf("a"))))
+        assertEquals(1, ReceiptScanner.maxPhotosFor(providers(setOf("a", "b"))))
     }
 }

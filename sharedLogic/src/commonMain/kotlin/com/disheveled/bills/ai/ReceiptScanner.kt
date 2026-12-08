@@ -17,6 +17,8 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlin.time.Clock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -66,7 +68,7 @@ class ReceiptScanner(
     private val providers = providers.filter { it.apiKey.isNotBlank() }
 
     /** Most photos one scan can take: what the most capable provider with a key reads at once. */
-    val maxPhotos: Int = this.providers.maxOfOrNull { it.maxImages } ?: 1
+    val maxPhotos: Int = maxPhotosFor(this.providers)
 
     /**
      * Reads one receipt from [photos]: a single photo, or a long receipt in up to [maxPhotos]
@@ -173,19 +175,23 @@ class ReceiptScanner(
      * When every provider fails, the first failure is the one reported: it is about the
      * provider the user set up first.
      */
-    private suspend fun call(to: List<AiProvider> = providers, request: (AiProvider) -> ChatRequest): Call {
-        var firstFailure: Call.Failed? = null
-        for (provider in to) {
-            when (val result = post(provider, request(provider))) {
-                is Call.Ok -> return result
-                is Call.Failed -> {
-                    if (firstFailure == null) firstFailure = result
-                    if (result.reason !in HANDS_OVER) return firstFailure
+    private suspend fun call(to: List<AiProvider> = providers, request: (AiProvider) -> ChatRequest): Call =
+        // Off the caller's thread: Ktor serializes a body on the thread that makes the call,
+        // and a scan's body is up to three photos of base64 (~1.8 MB). The app calls from the
+        // main thread, right when the Scanning screen should be drawing its first frame.
+        withContext(Dispatchers.Default) {
+            var firstFailure: Call.Failed? = null
+            for (provider in to) {
+                when (val result = post(provider, request(provider))) {
+                    is Call.Ok -> return@withContext result
+                    is Call.Failed -> {
+                        if (firstFailure == null) firstFailure = result
+                        if (result.reason !in HANDS_OVER) return@withContext firstFailure
+                    }
                 }
             }
+            firstFailure ?: Call.Failed(FailureReason.MissingApiKey, null)
         }
-        return firstFailure ?: Call.Failed(FailureReason.MissingApiKey, null)
-    }
 
     private suspend fun post(provider: AiProvider, request: ChatRequest): Call {
         val response = try {
@@ -217,9 +223,16 @@ class ReceiptScanner(
             .getOrElse { Call.Failed(FailureReason.ApiError, "${provider.name}: ${it.message}") }
     }
 
-    private companion object {
+    companion object {
+        /**
+         * [maxPhotos] for [providers] without building a scanner. The UI asks on its first
+         * frame, and a scanner built there builds its HTTP client on the main thread at launch.
+         */
+        fun maxPhotosFor(providers: List<AiProvider>): Int =
+            providers.filter { it.apiKey.isNotBlank() }.maxOfOrNull { it.maxImages } ?: 1
+
         /** Failures that say nothing about the receipt, only about the provider that had it. */
-        val HANDS_OVER = setOf(
+        private val HANDS_OVER = setOf(
             FailureReason.Network,
             FailureReason.RateLimited,
             FailureReason.ApiError,

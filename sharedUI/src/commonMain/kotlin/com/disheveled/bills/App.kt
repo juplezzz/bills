@@ -187,14 +187,20 @@ fun App(
                 }
 
                 Screen.People -> state.receipt?.let { receipt ->
-                    PeopleScreen(
-                        receipt = receipt,
-                        people = state.people,
-                        suggestions = state.history
+                    val history = state.history
+                    val people = state.people
+                    // Walks every saved split, and the history only grows: not on each recomposition.
+                    val suggestions = remember(history, people) {
+                        history
                             .flatMap { it.people }
                             .distinctBy { it.name }
-                            .filter { candidate -> state.people.none { it.name == candidate.name } }
-                            .take(6),
+                            .filter { candidate -> people.none { it.name == candidate.name } }
+                            .take(6)
+                    }
+                    PeopleScreen(
+                        receipt = receipt,
+                        people = people,
+                        suggestions = suggestions,
                         canContinue = state.canContinueFromPeople,
                         onBack = { vm.goTo(Screen.Review) },
                         onAddPerson = vm::addPerson,
